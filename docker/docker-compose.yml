@@ -1,0 +1,39 @@
+services:
+  ros2_amr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: amr-warehouse-ros2:jazzy
+    container_name: amr_warehouse_dev
+    network_mode: host
+    ipc: host
+    privileged: true
+    stdin_open: true
+    tty: true
+    group_add:
+      - video
+      - render
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - XDG_RUNTIME_DIR=/tmp/runtime-rosdev
+      - ROS_DOMAIN_ID=42
+      # Раскомментируйте две строки ниже, если на хосте используется видеокарта NVIDIA:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - __GLX_VENDOR_LIBRARY_NAME=nvidia
+    volumes:
+      # Проброс X11-сокета для окон Gazebo, RViz2 и PlotJuggler
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      # Проброс видеоускорителя (Intel / AMD)
+      # - /dev/dri:/dev/dri
+      # Монтирование папки src с хоста внутрь контейнера для удобной разработки в IDE
+      - ../src:/home/rosdev/ros2_ws/src:rw
+    # Раскомментируйте блок ниже для GPU NVIDIA (требуется установленный nvidia-container-toolkit):
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
