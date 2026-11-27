@@ -1,0 +1,159 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org">
+
+  <xacro:include filename="inertial_macros.xacro"/>
+
+  <!-- Геометрические и массовые параметры робота -->
+  <xacro:property name="chassis_length" value="0.80"/>
+  <xacro:property name="chassis_width"  value="0.55"/>
+  <xacro:property name="chassis_height" value="0.22"/>
+  <xacro:property name="chassis_mass"   value="35.0"/>
+
+  <xacro:property name="wheel_radius"   value="0.08"/>
+  <xacro:property name="wheel_width"    value="0.045"/>
+  <xacro:property name="wheel_mass"     value="2.0"/>
+  <xacro:property name="wheel_separation" value="0.50"/>
+
+  <xacro:property name="caster_radius"  value="0.04"/>
+  <xacro:property name="caster_mass"    value="0.5"/>
+  <xacro:property name="ground_clearance" value="0.04"/>
+
+  <!-- Материалы для RViz -->
+  <material name="blue_grey">
+    <color rgba="0.2 0.35 0.5 1.0"/>
+  </material>
+  <material name="dark_rubber">
+    <color rgba="0.15 0.15 0.15 1.0"/>
+  </material>
+  <material name="orange_sensor">
+    <color rgba="0.9 0.4 0.0 1.0"/>
+  </material>
+
+  <!-- Базовый фрейм на уровне пола (стандарт для Nav2) -->
+  <link name="base_footprint"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Корпус робота -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 ${chassis_height/2 - (wheel_radius - ground_clearance)}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+      <material name="blue_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${chassis_height/2 - (wheel_radius - ground_clearance)}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </collision>
+    <xacro:inertial_box mass="${chassis_mass}" x="${chassis_length}" y="${chassis_width}" z="${chassis_height}">
+      <origin xyz="0 0 ${chassis_height/2 - (wheel_radius - ground_clearance)}" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <!-- Макрос ведущих колёс -->
+  <xacro:macro name="drive_wheel" params="prefix y_reflect">
+    <link name="${prefix}_wheel_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="dark_rubber"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+      <xacro:inertial_cylinder mass="${wheel_mass}" length="${wheel_width}" radius="${wheel_radius}">
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+      </xacro:inertial_cylinder>
+    </link>
+
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${prefix}_wheel_link"/>
+      <origin xyz="0 ${y_reflect * wheel_separation / 2} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:drive_wheel prefix="left"  y_reflect="1"/>
+  <xacro:drive_wheel prefix="right" y_reflect="-1"/>
+
+  <!-- Макрос опорных роликов (спереди и сзади для продольной устойчивости) -->
+  <xacro:macro name="caster_wheel" params="prefix x_pos">
+    <link name="${prefix}_caster_link">
+      <visual>
+        <geometry>
+          <sphere radius="${caster_radius}"/>
+        </geometry>
+        <material name="dark_rubber"/>
+      </visual>
+      <collision>
+        <geometry>
+          <sphere radius="${caster_radius}"/>
+        </geometry>
+      </collision>
+      <xacro:inertial_sphere mass="${caster_mass}" radius="${caster_radius}">
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </xacro:inertial_sphere>
+    </link>
+
+    <joint name="${prefix}_caster_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${prefix}_caster_link"/>
+      <origin xyz="${x_pos} 0 ${-(wheel_radius - caster_radius)}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:caster_wheel prefix="front" x_pos="0.32"/>
+  <xacro:caster_wheel prefix="rear"  x_pos="-0.32"/>
+
+  <!-- 2D LiDAR (установлен спереди на корпусе) -->
+  <link name="laser_frame">
+    <visual>
+      <geometry>
+        <cylinder radius="0.04" length="0.05"/>
+      </geometry>
+      <material name="orange_sensor"/>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.04" length="0.05"/>
+      </geometry>
+    </collision>
+    <xacro:inertial_cylinder mass="0.2" length="0.05" radius="0.04">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_frame"/>
+    <origin xyz="0.34 0 ${chassis_height - (wheel_radius - ground_clearance) + 0.025}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- IMU датчик (в центре масс шасси) -->
+  <link name="imu_link">
+    <xacro:inertial_box mass="0.05" x="0.02" y="0.02" z="0.01">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 0.05" rpy="0 0 0"/>
+  </joint>
+
+</robot>

@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org" name="warehouse_amr">
+
+  <xacro:include filename="amr_core.urdf.xacro"/>
+  <xacro:include filename="gazebo_control.xacro"/>
+
+</robot>

@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y \
     ros-jazzy-teleop-twist-keyboard \
     ros-jazzy-xacro \
     ros-jazzy-joint-state-publisher \
+    ros-jazzy-joint-state-publisher-gui \
     ros-jazzy-plotjuggler-ros \
     python3-colcon-common-extensions \
     python3-pip \
